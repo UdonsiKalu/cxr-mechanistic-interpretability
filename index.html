@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
-<title>FOLFOX selective steering: Gate OFF vs Gate ON (v17)</title>
+<title>FOLFOX selective steering: Gate OFF / ON / soft (v18)</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -368,14 +368,14 @@
 
 <header>
   <p class="brand">CXR Labs</p>
-  <p class="eyebrow">FOLFOX explorer · v17 · Mechanistic Path theme</p>
-  <h1>Gate OFF vs Gate ON</h1>
-  <p class="lede">Same frozen model and notes as v16 — restyled. Status gate decides whether the push fires; the atlas is the layer-27 readout after the push.</p>
+  <p class="eyebrow">FOLFOX explorer · v18 · paper companion (Soft + steer_d)</p>
+  <h1>Soft gate + steer</h1>
+  <p class="lede">Minimal controls on purpose: one write (steer_d), three gates, α. Soft is the working selective controller. Gate OFF shows collateral. Nullspace / multi-write UIs are not the main figure — Soft does the freeze; write geometry alone does not.</p>
 </header>
 
 <div class="bar">
   <div class="grp g-gate">
-    <b>Status Gate (L16)</b>
+    <b>Gate (L16)</b>
     <div class="seg" id="b_gate"></div>
   </div>
   <div class="grp g-int">
@@ -439,11 +439,12 @@ const STEER_ALPHAS = Array.from({ length: 51 }, (_, i) => String(i - 25));   // 
 const INTERVS = [
   { id: "steer_d",     label: "Steer along d (v15 push, L20)", defL: "L20", alphas: STEER_ALPHAS, defI: STEER_ALPHAS.indexOf("0") },
   // The other measured pushes (10 named neurons, optimized L13+16, closed-form SVD, 2 SAE feats) are still in
-  // v16_data.json but are not offered here: with Gate ON they give nearly the same Step 1 picture as steer d.
+  // v18_data.json but are not offered here: with Gate ON they give nearly the same Step 1 picture as steer d.
 ];
 const GATES = [
-  { id: "off", label: "OFF (collateral)" },
-  { id: "on",  label: "ON (precision)" },
+  { id: "off",     label: "OFF (collateral)" },
+  { id: "on",      label: "ON status" },
+  { id: "c1_soft", label: "ON soft (anti-contra)" },
 ];
 const KINDS = [
   ["off",  "switched off", 255],
@@ -459,7 +460,7 @@ const rainbow = (t, a = 0.95) => hsl(250 * (1 - Math.max(0, Math.min(1, t))), a)
 let D = null, timer = null, lineHits = [], saeSt = null;
 let S = {
   interv: "steer_d",
-  gate: "on",          // start in precision mode so user immediately sees ONLY FOLFOX moving
+  gate: "c1_soft",     // default: soft gate that closes yellow #4/#12
   layer: "L20",
   lvl: STEER_ALPHAS.indexOf("0"),   // baseline: slider center, α = 0
   prompt: 0,
@@ -811,8 +812,11 @@ function attachHover() {
     const h = hitLine(e); if (!h) { tip.style.display = "none"; return; }
     const n = D.notes[h.p];
     const ansBit = n.topic === "contradictory" && !S.assign ? "no settled answer" : `right answer ${n.ans ? "Yes" : "No"}`;
+    const gShow = S.gate === "c1_soft"
+      ? `soft=${(n.gate_c1_soft ?? 0).toFixed(2)} (status=${n.gate_l16.toFixed(2)}, contra=${(n.gate_contra ?? 0).toFixed(2)})`
+      : `status=${n.gate_l16.toFixed(2)}`;
     tip.innerHTML = `<b>#${h.p} · ${n.topic}</b> (${ansBit})<br>` +
-      `Before <b>${sg(h.m0)}</b> → After <b>${sg(h.m1)}</b> (Δ ${sg(h.dm)}) · L16 status gate = ${n.gate_l16.toFixed(2)}<br>` +
+      `Before <b>${sg(h.m0)}</b> → After <b>${sg(h.m1)}</b> (Δ ${sg(h.dm)}) · L16 ${gShow}<br>` +
       `<span style="color:var(--dim)">${esc(n.prompt.slice(0,150))}…</span>`;
     tip.style.display = "block"; tip.style.left = Math.min(innerWidth - 450, e.clientX + 14) + "px"; tip.style.top = Math.min(innerHeight - 110, e.clientY + 14) + "px";
   };
@@ -837,7 +841,7 @@ function attachHover() {
 }
 
 (async () => {
-  D = await (await fetch("v17_data.json", { cache: "no-store" })).json();
+  D = await (await fetch("v18_data.json", { cache: "no-store" })).json();
   setupControls();
   attachHover();
   render();
